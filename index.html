@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Research prototype that ranks four tested New Zealand façade systems for each H1 climate zone, with façade sections, an insulation calculator, a regulation check and an airtightness upgrade estimate.">
+<title>NZ Façade Selector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a control column (site, framing, priorities) beside a ranked results column; stacks on phones */
+:root{
+  --bg:#f3f4f2; --panel:#ffffff; --ink:#1d2421; --muted:#5b6661; --line:#d9ddd9;
+  --accent:#2f6b5a; --accent-soft:#e1ede8; --timber:#a8743f; --fibre:#8d9396; --metal:#4f6d8a; --brick:#b5543a;
+  --good:#2f7d4f; --warn:#a46a12; --c-carbon:#7a5ea8; --c-market:#a8487a;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#131816; --panel:#1b2220; --ink:#e7ece9; --muted:#9aa6a0; --line:#2d3633;
+  --accent:#6fb59e; --accent-soft:#1f3530; --timber:#d09a62; --fibre:#aeb5b8; --metal:#86a6c6; --brick:#e08166;
+  --good:#6cc190; --warn:#e0a84a; --c-carbon:#b39ddb; --c-market:#e08ab5; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#131816; --panel:#1b2220; --ink:#e7ece9; --muted:#9aa6a0; --line:#2d3633;
+  --accent:#6fb59e; --accent-soft:#1f3530; --timber:#d09a62; --fibre:#aeb5b8; --metal:#86a6c6; --brick:#e08166;
+  --good:#6cc190; --warn:#e0a84a; --c-carbon:#b39ddb; --c-market:#e08ab5; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px;margin-bottom:22px}
+h1{font-family:var(--f-display);font-weight:600;font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--muted);margin:6px 0 0;max-width:62ch}
+.tag{font-family:var(--f-mono);font-size:12px;color:var(--warn);border:1px solid var(--warn);border-radius:3px;padding:2px 8px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:22px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px}
+.controls{display:flex;flex-direction:column;gap:20px}
+h2{font-family:var(--f-display);font-weight:600;font-size:18px;margin:0 0 10px}
+.label{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 8px;display:block}
+.zones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.chip{appearance:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px;padding:8px 6px;font:inherit;font-size:13px;cursor:pointer;text-align:left;line-height:1.25}
+.chip small{display:block;font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.chip[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+.chip:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg .chip{flex:1 1 0;text-align:center}
+.hint{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.slider{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:4px 10px;align-items:center;margin-bottom:10px}
+.slider label{font-size:14px}
+.slider output{font-family:var(--f-mono);font-size:13px;text-align:right;color:var(--muted)}
+.slider input{grid-column:1/-1;width:100%;accent-color:var(--accent)}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;font-size:14px}
+.checks label{display:flex;gap:8px;align-items:center}
+.results{display:flex;flex-direction:column;gap:14px;min-width:0}
+.summary{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline}
+.summary b{font-family:var(--f-display);font-size:20px;font-weight:600}
+.summary span{color:var(--muted)}
+.rank{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.rank:first-of-type{border-top:0}
+.pos{font-family:var(--f-display);font-size:28px;font-weight:600;color:var(--muted);line-height:1}
+.rank.top .pos{color:var(--accent)}
+.name{font-weight:600;font-size:16px;display:flex;align-items:center;gap:8px}
+.sw{width:12px;height:12px;border-radius:2px;display:inline-block;flex:none}
+.score{font-family:var(--f-mono);font-size:20px;font-weight:500;text-align:right}
+.score small{display:block;font-size:11px;color:var(--muted)}
+.facts{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.facts strong{color:var(--ink);font-weight:500}
+.delta-good{color:var(--good)} .delta-bad{color:var(--warn)}
+.bar{grid-column:2/-1;display:flex;height:10px;border-radius:2px;overflow:hidden;background:var(--bg)}
+.bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.chartbox{overflow-x:auto}
+svg text{fill:var(--muted);font-family:var(--f-mono);font-size:11px}
+svg .axis{stroke:var(--line)}
+table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.tablebox{overflow-x:auto}
+td input{width:64px;font:inherit;font-family:var(--f-mono);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:3px 5px;text-align:right}
+details summary{cursor:pointer;font-family:var(--f-display);font-weight:600;font-size:16px}
+details[open] summary{margin-bottom:10px}
+.note{font-size:12.5px;color:var(--muted);max-width:75ch}
+.basis{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px;font-size:13px}
+.basis .chip{padding:5px 9px}
+.linkbtn{appearance:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px;padding:5px 10px;font:inherit;font-size:13px;cursor:pointer;margin-top:10px}
+.src{font-size:12.5px;color:var(--muted);max-width:80ch;padding-left:18px;margin:10px 0 0}
+.src li{margin-bottom:6px}
+.field{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px 10px;align-items:center;margin-bottom:8px;font-size:14px}
+.field input{width:100%;font:inherit;font-family:var(--f-mono);font-size:13px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:4px 6px;text-align:right}
+.tick{display:flex;gap:8px;align-items:flex-start;font-size:14px;font-weight:600;margin:14px 0 8px}
+.tick input{margin-top:3px;accent-color:var(--accent)}
+.sub{border-left:2px solid var(--accent-soft);padding-left:12px;margin-top:6px}
+.upg{border:1px solid var(--accent);background:var(--accent-soft);border-radius:6px;padding:14px 16px;margin:12px 0 4px}
+.upg h3{font-family:var(--f-display);font-size:16px;font-weight:600;margin:0 0 8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px 16px}
+.kpi b{display:block;font-family:var(--f-mono);font-size:19px;font-weight:500;color:var(--ink)}
+.kpi span{font-size:12px;color:var(--muted)}
+.upg .note{margin:10px 0 0}
+th small{display:block;text-transform:none;letter-spacing:0;font-weight:400}
+footer{margin-top:22px}
+@media (prefers-reduced-motion:no-preference){.bar i{transition:width .25s ease}}
+/* Façade details, drawings, regulation, levers, Pareto, pairwise, feedback */
+:root{--ins:#efd88c;--gyp:#e4e5e2;--air:#e8f0f5;--wood:#d8b27a;--pass:#2f7d4f;--fail:#b5543a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ins:#7d6a2c;--gyp:#454b48;--air:#22303a;--wood:#86673b;--pass:#6cc190;--fail:#e08166}}
+:root[data-theme="dark"]{--ins:#7d6a2c;--gyp:#454b48;--air:#22303a;--wood:#86673b;--pass:#6cc190;--fail:#e08166}
+.subopts{border-left:2px solid var(--accent-soft);padding-left:12px;margin-top:6px}
+.facbtn{appearance:none;background:none;border:0;padding:0;font:inherit;font-weight:600;font-size:16px;color:var(--ink);cursor:pointer;text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;display:inline-flex;align-items:center;gap:8px}
+.facbtn:hover{text-decoration-color:var(--accent)}
+.pop{position:fixed;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.18);width:min(520px,calc(100vw - 32px));pointer-events:none}
+.pop h4{margin:0 0 4px;font-family:var(--f-display);font-size:15px}
+.sec svg text{font-family:var(--f-body);font-size:11px;fill:var(--ink)}
+.sec svg .dim{fill:var(--muted);font-family:var(--f-mono);font-size:10px}
+.sec svg .ld{stroke:var(--muted);stroke-width:.7}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.tabs .chip{padding:6px 10px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px 22px;margin-top:12px}
+.mini h3{font-family:var(--f-display);font-size:15px;font-weight:600;margin:0 0 6px}
+.pass{color:var(--pass);font-weight:600}.fail{color:var(--fail);font-weight:600}
+.lever{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 92px;gap:8px;align-items:center;font-size:13.5px;margin:6px 0}
+.lever .track{height:12px;background:var(--bg);border-radius:2px;overflow:hidden}
+.lever .track i{display:block;height:100%;background:var(--accent)}
+.lever b{font-family:var(--f-mono);font-weight:500;text-align:right}
+@media (max-width:520px){.lever{grid-template-columns:minmax(0,1fr) 84px}.lever .track{grid-column:1/-1;grid-row:2}}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.presets .chip{padding:5px 9px;font-size:12.5px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin:8px 0;font-size:13px}
+.pair .ends{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.pair input{width:100%;accent-color:var(--accent)}
+.pair output{font-size:12.5px;color:var(--ink)}
+.cr{font-size:13px;margin:8px 0}
+.btn{appearance:none;border:1px solid var(--accent);background:var(--accent);color:var(--panel);border-radius:4px;padding:7px 12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:var(--bg);color:var(--ink);border-color:var(--line)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sus{width:100%;border-collapse:collapse;font-size:13px}
+.sus td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center}
+.sus td:first-child{text-align:left}
+.sus th{font-size:11px;text-transform:none;letter-spacing:0}
+.sus input{accent-color:var(--accent)}
+.fbfield{display:grid;gap:4px;margin:10px 0;font-size:14px}
+.fbfield select,.fbfield textarea{font:inherit;font-size:14px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px 8px}
+.msg{font-size:13.5px;margin-top:8px}
+.paretobox{overflow-x:auto}
+#pareto text{fill:var(--muted);font-family:var(--f-mono);font-size:11px}
+#pareto .lbl{fill:var(--ink);font-family:var(--f-body);font-size:11.5px}
+.unc{font-size:12px;color:var(--muted)}
+.tie{display:block;flex-basis:100%;font-size:13px;color:var(--warn)}
+@media print{aside.controls,.noprint,#pop,footer .btnrow{display:none!important}.grid{display:block}.panel{break-inside:avoid;border:0}details{display:block}body{background:#fff}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>NZ Façade Selector</h1>
+      <p class="sub">Ranks four tested timber-framed façade systems for a New Zealand house by simulated heating demand and your own priorities. Click or point at a façade name to see its layers.</p>
+    </div>
+    <span class="tag">Research prototype</span>
+  </header>
+
+  <div class="grid">
+    <aside class="controls">
+      <section class="panel" aria-labelledby="h-site">
+        <h2 id="h-site">1. Climate zone</h2>
+        <div class="zones" id="zones" role="group" aria-label="H1 climate zone"></div>
+        <p class="hint">Zones follow H1/AS1. Check your district's zone in H1/AS1 before relying on the result.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-frame">
+        <h2 id="h-frame">2. Framing fraction</h2>
+        <div class="seg" id="framing" role="group" aria-label="Framing fraction"></div>
+        <p class="hint">Share of the façade area taken by timber framing. 24% matches the BRANZ house; 38% is the minimum that the H1/AS1 sixth edition requires the calculation to assume.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-wall">
+        <h2 id="h-wall">3. Insulation and frame</h2>
+        <label class="tick" style="margin-top:0"><input type="checkbox" id="calc"> Design my own façade</label>
+        <p class="hint" id="calc-off">Off: the tested façades are used (50 mm Rockwool, R1.45, in a 90 mm frame).</p>
+        <div class="subopts" id="calcopts" hidden>
+          <span class="label">Frame depth</span>
+          <div class="seg" id="depth" role="group" aria-label="Frame depth"><button class="chip" data-d="90">90 mm</button><button class="chip" data-d="140">140 mm</button></div>
+          <div class="field" style="margin-top:8px"><label for="batt">Insulation R-value in the frame (m²·K/W)</label><input type="number" id="batt" min="0.5" max="6" step="0.1" value="2.2"></div>
+          <div class="field"><label for="target">Target whole-façade R-value (m²·K/W)</label><input type="number" id="target" min="0.5" max="7" step="0.1" value="2.0"></div>
+          <p class="hint" id="need"></p>
+          <p class="hint">The drained cavity follows E2/AS1 practice: 20 mm behind light claddings and 50 mm behind brick. Heating is then estimated from the simulated results, not simulated again.</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-w">
+        <h2 id="h-w">4. Your priorities</h2>
+        <div class="presets" id="presets" role="group" aria-label="Preset priorities"></div>
+        <p class="hint" id="preset-note" style="margin:-4px 0 10px"></p>
+        <div id="weights"></div>
+        <details class="noprint" style="margin:6px 0 14px">
+          <summary style="font-size:14px">Compare criteria in pairs instead</summary>
+          <p class="hint">Move each slider towards the criterion that matters more. The weights come from the pairwise comparison method, and the consistency ratio should be below 0.10 (Saaty, 2008).</p>
+          <div id="pairs"></div>
+          <div class="cr" id="cr"></div>
+          <button class="btn" id="ahp-use">Use these weights</button>
+        </details>
+        <span class="label">Claddings to consider</span>
+        <div class="checks" id="include"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-en">
+        <h2 id="h-en">5. Energy and upgrades</h2>
+        <div class="field"><label for="price">Electricity price (c/kWh)</label><input type="number" id="price" min="5" max="100" step="0.1" value="39.3"></div>
+        <span class="label" style="margin-top:10px">Heating system</span>
+        <div class="seg" id="heater" role="group" aria-label="Heating system"><button class="chip" data-h="hp">Heat pump</button><button class="chip" data-h="res">Electric heater</button></div>
+        <div class="field" id="copf" style="margin-top:8px"><label for="cop">Heat pump efficiency (units of heat per unit of electricity)</label><input type="number" id="cop" min="1" max="6" step="0.1" value="3"></div>
+        <label class="tick"><input type="checkbox" id="air"> Add an airtightness upgrade</label>
+        <div class="subopts" id="airopts" hidden>
+          <div class="field"><label for="ach50">Target airtightness (air changes per hour at 50 Pa)</label><input type="number" id="ach50" min="0.6" max="10" step="0.1" value="3"></div>
+          <span class="label" style="margin-top:6px">Ventilation after sealing</span>
+          <div class="seg" id="vent" role="group" aria-label="Ventilation"><button class="chip" data-v="hrv">Heat recovery</button><button class="chip" data-v="ext">Extract fans</button></div>
+          <div class="field" style="margin-top:8px"><label for="c-air">Sealing and test cost ($)</label><input type="number" id="c-air" min="0" step="100" value="4000"></div>
+          <div class="field"><label for="c-vent" id="l-vent">Ventilation cost ($)</label><input type="number" id="c-vent" min="0" step="100" value="9000"></div>
+          <details style="margin-top:6px"><summary style="font-size:14px">Assumptions (editable)</summary>
+            <div class="field" style="margin-top:8px"><label for="a-n0">Air leakage in the simulations (air changes per hour)</label><input type="number" id="a-n0" min="0.1" max="2" step="0.05" value="0.5"></div>
+            <div class="field"><label for="a-nv">Minimum fresh air (air changes per hour)</label><input type="number" id="a-nv" min="0.1" max="1" step="0.05" value="0.35"></div>
+            <div class="field"><label for="a-eta">Heat recovery efficiency (%)</label><input type="number" id="a-eta" min="0" max="95" step="1" value="75"></div>
+            <div class="field"><label for="a-sfp">Fan electricity (Wh per m³ of air)</label><input type="number" id="a-sfp" min="0" max="1.5" step="0.01" value="0.45"></div>
+          </details>
+        </div>
+      </section>
+    </aside>
+
+    <main class="results">
+      <section class="panel" aria-labelledby="h-res">
+        <h2 id="h-res">Ranked façades</h2>
+        <div class="summary" id="summary"></div>
+        <div id="upgrade"></div>
+        <div class="legend" id="legend" style="margin:10px 0 4px"></div>
+        <div id="ranking"></div>
+        <div class="btnrow noprint"><button class="btn ghost" id="dl">Download summary</button><button class="btn ghost" id="print">Print or save as PDF</button></div>
+        <p class="msg" id="dl-msg" role="status"></p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-det" id="details">
+        <h2 id="h-det">Façade details</h2>
+        <div class="tabs" id="factabs" role="group" aria-label="Choose a façade"></div>
+        <div class="basis" role="group" aria-label="Drawing" style="margin-top:0"><span>Show:</span><button class="chip" id="m-test" data-m="test">Tested sample</button><button class="chip" id="m-sugg" data-m="sugg">Suggested build-up</button></div>
+        <div class="sec" id="section"></div>
+        <p class="note" id="secnote"></p>
+        <div class="two">
+          <div class="mini"><h3>R-value by method</h3><div id="rmethods"></div></div>
+          <div class="mini"><h3>Framing penalty</h3><div id="fpen"></div></div>
+          <div class="mini" id="massbox"><h3>Thermal mass</h3><div id="mass"></div></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-reg">
+        <h2 id="h-reg">Regulation check</h2>
+        <p class="note" id="regnote"></p>
+        <div class="tablebox"><table id="reg"></table></div>
+        <p class="note">The New Zealand value is the absolute minimum of the sixth edition of H1/AS1 (MBIE, 2025a). The Australian value is the minimum total R-value of the National Construction Code for climate zones 6 and 7, which share the temperate oceanic climate of most of New Zealand; zones 1 to 5 also require R2.8 and the alpine zone 8 requires R3.8 (ABCB, 2022). United Kingdom values from Approved Document L, converted from U-values (HM Government, 2023). Whole-façade R-values are calculated with the ISO 6946 combined method and include the framing.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-lev">
+        <h2 id="h-lev">What changes heating most here</h2>
+        <div id="levers"></div>
+        <p class="note">Change in annual heating of the whole house in the selected zone. Cladding choice and framing come from the simulations; the airtightness and insulation bars use the current settings and are estimates.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-par">
+        <h2 id="h-par">Trade-offs</h2>
+        <div class="basis" role="group" aria-label="Second axis" style="margin-top:0"><span>Heating against:</span><button class="chip" id="px-cost" data-p="cost">Cost</button><button class="chip" id="px-carbon" data-p="carbon">Embodied carbon</button></div>
+        <div class="paretobox"><svg id="pareto" role="img" aria-label="Heating demand against the second criterion for each façade"></svg></div>
+        <p class="note">Ringed façades are not beaten on both measures by any other option. Lower is better on both axes.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="h-chart">
+        <h2 id="h-chart">Heating demand by framing fraction</h2>
+        <div class="chartbox"><svg id="chart" role="img" aria-label="Annual heating demand of each façade at three framing fractions"></svg></div>
+        <p class="note">Simulated annual heating demand (kWh per m² of heated floor) of the 156 m² house with the tested façades in the selected zone. The highlighted group is the framing fraction you selected.</p>
+      </section>
+
+      <section class="panel">
+        <details>
+          <summary>Non-thermal data and sources (editable)</summary>
+          <p class="note">Cost, embodied carbon and maintenance interval are entered as measured values and converted to a 0–1 scale by min–max normalisation, as heating demand is: the lowest cost and embodied carbon and the longest maintenance interval score 1. Market acceptance is a five-point rating because national data do not report every cladding separately. You can replace any value with a local quotation or newer data.</p>
+          <div class="basis" role="group" aria-label="Cost basis"><span>Cost basis:</span><button class="chip" id="cc-inst" data-b="inst">Installed (2017 guide)</button><button class="chip" id="cc-mat" data-b="mat">Materials only (tested products)</button></div>
+          <div class="basis" role="group" aria-label="Embodied carbon basis"><span>Embodied carbon basis:</span><button class="chip" id="cb-up" data-b="up">Upfront (A1–A5)</button><button class="chip" id="cb-wl" data-b="wl">Whole of life, 90 years (A–C)</button></div>
+          <div class="tablebox"><table id="scores"></table></div>
+          <button class="linkbtn" id="reset">Restore sourced values</button>
+          <ol class="src">
+            <li><b>Cost, installed</b> is the initial installed cost per m² of façade, taken as the mid-point of the ranges in Brunsdon (2017): painted radiata pine weatherboard $160–170, painted 7.5 mm fibre cement sheet $90–100, prepainted 0.55 mm corrugated steel $60–70, and clay or concrete brick $160–170. These are 2017 prices for a moderate environment. Because the scores are normalised, a general rise in prices since 2017 does not change the ranking, but relative price changes would.</li>
+            <li><b>Cost, materials only</b> is the retail price paid for the cladding of the tested samples, including GST, divided by the area each unit covers. For the 180 × 18 mm pre-primed H3.1 pine rusticated weatherboard, $43.15 per 2.7 m board ($15.98 per metre) at a 155 mm cover, as given for this profile by Hume Pine, is 6.45 m per m², or $103.1/m². For the 6 mm Innova Durasheet fibre cement sheet, $59.07 per 2.88 m² sheet is $20.5/m². For the 0.4 mm Armorsteel Style Clad prepainted steel, $30.35 per metre at an 875 mm width is $34.7/m². For the 230 × 76 mm clay brick, $3.45 per brick at 48.4 bricks per m² with 10 mm joints is $167.2/m². These figures cover only the cladding itself. They exclude labour, paint, fixings, flashings, cavity battens, mortar and brick ties, which differ greatly between the systems, so the installed basis is the better guide to the full cost.</li>
+            <li><b>Embodied carbon</b> is per m² of façade on a 90 mm timber frame (thinkstep-anz, 2022, Table 6-8). These are bevel-back timber weatherboard, fibre cement weatherboard, 0.4 mm long-run steel and 70 mm clay brick veneer. Upfront covers product manufacture to construction (A1–A5). Whole of life covers A–C over 90 years, including replacements, excluding biogenic carbon. Steel was replaced three times because exposure zone C was assumed.</li>
+            <li><b>Maintenance interval</b> is the number of years to the first scheduled maintenance in a moderate environment (Brunsdon, 2017). Timber weatherboard and fibre cement are repainted every 8 years, prepainted steel at 25 and 35 years, and brick is repointed at 35 years. Coastal, geothermal and industrial sites need separate assessment.</li>
+            <li><b>Market acceptance</b> is based on the share of main claddings on new houses in 2020 (Clarke &amp; Lockyer, 2022). Weatherboards made up 42%, about three-quarters of which were timber (about 31.5%), so timber weatherboard is rated 5. Brick made up 22% and is rated 4. Fibre cement and metal are not reported separately, so both are rated 3. They fall within the 36% of other claddings, and fibre cement weatherboards also within the remaining quarter of the weatherboard share. In the 2023 data, brick rose to 30% and weatherboards fell to 38%, of which timber was just under half (Guerrero &amp; Lockyer, 2025). By that measure, brick may now be the most common single cladding.</li>
+            <li><b>Energy and airtightness</b> results are estimates from a simplified calculation, not new simulations. The simulated house has 0.5 air changes per hour of air leakage and a volume of 374 m³ (156 m² × 2.4 m). The target airtightness at 50 Pa is converted to natural air leakage by dividing by 20 (Sherman, 1987). Typical new houses measure about 5 air changes per hour at 50 Pa, and BRANZ recommends less than 3 (Overton &amp; McNeil, 2020). Fresh air is kept at no less than 0.35 air changes per hour (BRANZ, 2015, adapted from NZS 4303). The heat carried by air is 0.33 Wh per m³ per kelvin. Each watt per kelvin of heat loss added to or removed from the house is converted to annual heating with the response of the simulated house to the change in façade framing: 14.6, 23.8, 29.2, 40.4, 42.7 and 56.7 kWh per year in zones 1 to 6. With heat recovery, the heat recovery efficiency (75%) and fan electricity (0.45 Wh/m³) are the Passive House certification limits (Passive House Institute). The same fan figure is applied to extract fans as an upper estimate; better fans use less. Heat pump efficiency of 3 lies within the typical range of 2 to 4.5 (Level, BRANZ). The electricity price is the national average of 39.3 c/kWh including GST in February 2026 (MBIE, via calculate.co.nz). Costs: sealing $3,000–5,000 for a new house certified at 3 or better (Aero Solutions, 2026); heat recovery ventilation $6,500–12,000 installed (The Conduction Company, 2026; Warm and Cool, 2026); one extract fan $550–1,300 (The Conduction Company, 2026).</li>
+            <li><b>Insulation and frame calculator</b> uses the ISO 6946 combined method for building elements with parallel heat paths, with surface resistances of 0.13 (inside) and 0.04 m²·K/W (outside), the layer properties of Paper 4 (Table 2) and radiata pine at 0.12 W/m·K. The designed façade keeps the tested cladding and adds a drained cavity of 20 mm, or 50 mm behind brick, treated as an unventilated air layer. Its heating is estimated by adding the change in façade heat loss, multiplied by the zone factors above, to the simulated result for the tested façade at the same framing. The method reproduces the hand-calculated R-values of the tested samples (1.94, 1.78, 1.76 and 1.93 m²·K/W). It does not include extra framing at openings, so real façades may perform worse.</li>
+            <li><b>Uncertainty</b> on heating is the measured R-value uncertainty of each sample (±0.040 to ±0.048 m²·K/W) carried through the same zone factors. Two façades are reported as tied when their heating difference is smaller than the combined uncertainty.</li>
+            <li><b>Pairwise weights</b> are the principal eigenvector of the comparison matrix, and the consistency ratio uses a random index of 1.12 for five criteria (Saaty, 2008).</li>
+          </ol>
+          <p class="note">Brunsdon, N. (2017). Cladding costs over a lifetime. <i>Build</i>, 163, 82–83. · thinkstep-anz. (2022). <i>Cost-neutral, low-carbon residential construction</i> (Report for MBIE, v1.2). · Clarke, C., &amp; Lockyer, O. (2022). <i>Physical characteristics of new houses 2020</i> (BRANZ Study Report SR465). · Guerrero, N., &amp; Lockyer, O. (2025). <i>Physical characteristics of new houses 2023</i> (BRANZ Study Report SR501).</p>
+        
+        
+        </details>
+      </section>
+
+      <section class="panel">
+        <details>
+          <summary>All six zones at the selected framing fraction</summary>
+          <div class="tablebox"><table id="allzones"></table></div>
+        </details>
+      </section>
+
+      <section class="panel noprint" aria-labelledby="h-fb">
+        <details id="fbbox">
+          <summary id="h-fb">Help evaluate this tool</summary>
+          <p class="note" id="fb-ethics"></p>
+          <form id="fb">
+            <div class="fbfield"><label for="fb-role">Your role</label>
+              <select id="fb-role" required><option value="">Choose one</option><option>Architect or designer</option><option>Builder or contractor</option><option>Building material supplier</option><option>Homeowner</option><option>Researcher</option><option>Other</option></select></div>
+            <p class="note" style="margin:8px 0 4px">Choose one number for each statement: 1 = strongly disagree, 5 = strongly agree. There are no right or wrong answers.</p>
+            <div class="tablebox"><table class="sus" id="sus"></table></div>
+            <div class="fbfield"><label for="fb-c">Anything you would change or add? (optional)</label><textarea id="fb-c" rows="3" maxlength="2000"></textarea></div>
+            <button class="btn" type="submit">Submit</button>
+            <p class="msg" id="fb-msg" role="status"></p>
+          </form>
+          <p class="note">Statements 1 to 10 are the System Usability Scale (Brooke, 1996), reworded in plain English with the same meaning and order, so the standard usability score is still calculated from them.</p>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <footer class="note">
+    *Heating and cooling demand: EnergyPlus 24.2 simulations of the 156 m² single-storey house based on the BRANZ representative house, with façade models validated against hot-box test measurements.<br>
+    *Cooling demand was reported at 24% framing only.<br>
+    *Energy costs, the airtightness upgrade and the insulation calculator are simplified estimates based on the simulated results.<br>
+    *Non-thermal data: retail prices of the tested products. Scores use min–max normalisation and a weighted sum.<br>
+    **This prototype supports, and does not replace, H1 compliance calculations.
+  </footer>
+</div>
+<div class="pop" id="pop" hidden></div>
+
+<script>
+// ---------- configuration ----------
+// Set this to the Google Apps Script web app URL ending in /exec.
+const FEEDBACK_ENDPOINT="https://script.google.com/macros/s/AKfycbzB2tSlyje3LALmblo6fbZUslcXvl9W_JUTot0WBpieDyl01sAyvnwk5P_tnyMnA69uJg/exec";
+const ETHICS_NOTE="Taking part is voluntary. Your role, ratings, optional comment, selected climate zone and submission time will be stored in a private Google Sheet to evaluate this research tool. Please leave out names and contact details. Hosting services may log technical information such as IP addresses.";
+
+// ---------- data ----------
+const ZONES=[
+ {z:1,city:"Auckland"},{z:2,city:"Napier"},{z:3,city:"Wellington"},
+ {z:4,city:"Taupō"},{z:5,city:"Christchurch"},{z:6,city:"Queenstown"}];
+const FF=[8.3,24,38];
+// R: measured air-to-air R (hot box); u: combined uncertainty; iso: ISO 6946 hand calculation; ep: EnergyPlus hot-box model (Paper 4, Table 7)
+const CLAD=[
+ {k:"TW",name:"Timber weatherboard",col:"--timber",R:2.00,u:0.048,iso:1.94,ep:2.06},
+ {k:"FC",name:"Fibre cement",col:"--fibre",R:1.88,u:0.041,iso:1.78,ep:1.89},
+ {k:"MT",name:"Metal",col:"--metal",R:1.86,u:0.040,iso:1.76,ep:1.86},
+ {k:"BR",name:"Brick",col:"--brick",R:1.93,u:0.044,iso:1.93,ep:2.03}];
+const CK=Object.fromEntries(CLAD.map(c=>[c.k,c]));
+// Annual heating at 8.3%, 24%, 38% framing and cooling at 24% (kWh/m2), Appendix A of the simulation record
+const D={
+ 1:{TW:[7.44,8.05,8.61,0.51],FC:[7.91,8.73,9.50,0.54],MT:[7.98,8.85,9.66,0.55],BR:[7.12,7.54,7.94,0.42]},
+ 2:{TW:[17.33,18.32,19.24,0.67],FC:[18.15,19.50,20.76,0.72],MT:[18.29,19.72,21.04,0.73],BR:[16.49,17.19,17.85,0.58]},
+ 3:{TW:[20.25,21.50,22.65,0.00],FC:[21.11,22.76,24.28,0.00],MT:[21.26,22.99,24.58,0.00],BR:[20.15,21.11,22.01,0.00]},
+ 4:{TW:[38.80,40.53,42.12,0.43],FC:[40.12,42.41,44.50,0.45],MT:[40.34,42.74,44.94,0.46],BR:[37.97,39.28,40.48,0.34]},
+ 5:{TW:[40.25,42.07,43.74,0.41],FC:[41.58,44.01,46.21,0.45],MT:[41.81,44.34,46.66,0.46],BR:[39.55,40.95,42.21,0.32]},
+ 6:{TW:[57.62,60.07,62.31,0.12],FC:[59.40,62.61,65.53,0.14],MT:[59.71,63.06,66.13,0.15],BR:[56.90,58.79,60.52,0.08]}};
+// Layers (Paper 4, Tables 1 and 2). cl: cladding; tc/rc: tested cavity thickness and R (inside the frame); sd: tested stud path depth;
+// dc/rd: suggested drained cavity (E2/AS1 practice; BRANZ recommends 50 mm behind brick)
+const LAY={
+ TW:{cl:"pine weatherboard",ct:18,rc_:0.18,tc:20,rc:0.175,sd:70,dc:20,rd:0.175},
+ FC:{cl:"fibre cement sheet",ct:6,rc_:0.024,tc:20,rc:0.175,sd:70,dc:20,rd:0.175},
+ MT:{cl:"prepainted steel sheet",ct:0.4,rc_:0.0000084,tc:20,rc:0.175,sd:70,dc:20,rd:0.175},
+ BR:{cl:"clay brick",ct:70,rc_:0.108,tc:40,rc:0.18,sd:90,dc:50,rd:0.18}};
+const RSI=0.13,RSE=0.04,RPB=0.01/0.17,RWRAP=0.001,LAMW=0.12,RROCK=1.45,AOP=102.4;
+const CRIT=[
+ {k:"heat",name:"Heating demand",w:5,col:"--accent"},
+ {k:"cost",name:"Cost",w:3,col:"--warn"},
+ {k:"carbon",name:"Embodied carbon",w:3,col:"--c-carbon"},
+ {k:"maint",name:"Maintenance",w:2,col:"--metal"},
+ {k:"market",name:"Market acceptance",w:2,col:"--c-market"}];
+const AREA=156;
+// Non-thermal data. cost: $/m2 installed (Brunsdon, 2017, range mid-points); mat: materials-only cladding cost of the tested products, $/m2 incl. GST;
+// up/wl: kgCO2e/m2 wall, upfront A1-A5 and A-C excl. biogenic over 90 years (thinkstep-anz, 2022, Table 6-8, 90 mm frame);
+// maint: years to first scheduled maintenance (Brunsdon, 2017); market: 1-5 rating from 2020 main-cladding shares (Clarke & Lockyer, 2022)
+const NT={
+ TW:{cost:165,mat:103.1,up:16.31,wl:56.86,maint:8,market:5},
+ FC:{cost:95,mat:20.5,up:26.13,wl:63.74,maint:8,market:3},
+ MT:{cost:65,mat:34.7,up:31.54,wl:161.27,maint:25,market:3},
+ BR:{cost:165,mat:167.2,up:49.12,wl:65.08,maint:35,market:4}};
+const NTDIR={cost:true,carbon:true,maint:false,market:false};
+// annual heating change per W/K of heat-loss coefficient (kWh/yr per W/K), from the simulated framing response (mean of timber weatherboard, fibre cement and metal, 8.3% to 38% framing)
+const SENS={1:14.6,2:23.8,3:29.2,4:40.4,5:42.7,6:56.7};
+const VOL=156*2.4;
+const REGS=[
+ {n:"New Zealand, H1/AS1 6th edition absolute minimum",R:1.0},
+ {n:"Australia, NCC 2022 climate zones 6 and 7",R:2.8},
+ {n:"United Kingdom, limiting value (U 0.26)",R:1/0.26},
+ {n:"United Kingdom, notional dwelling (U 0.18)",R:1/0.18}];
+const PRESETS=[
+ {k:"bal",n:"Balanced",w:{heat:5,cost:3,carbon:3,maint:2,market:2},note:"Default weights."},
+ {k:"run",n:"Lowest running cost",w:{heat:5,cost:1,carbon:0,maint:2,market:0},note:"Puts heating demand first, with some weight on maintenance."},
+ {k:"up",n:"Lowest upfront cost",w:{heat:1,cost:5,carbon:0,maint:1,market:1},note:"Puts installed cost first."},
+ {k:"co2",n:"Lowest carbon",w:{heat:3,cost:0,carbon:5,maint:0,market:0},note:"Puts embodied carbon first; heating demand stands in for operational carbon."},
+ {k:"prac",n:"Practitioner concerns",w:{heat:5,cost:3,carbon:3,maint:2,market:2},note:"Applies the two difficulties practitioners reported most in the survey (Chapter 5): realistic framing (thermal bridging, 80.3%) is set to 38%, and the airtightness upgrade is switched on (69.7%)."}];
+const SUS=["I would like to use this tool often.","The tool was more complicated than it needed to be.","The tool was easy to use.","I would need help from a technical person to use this tool.","The different parts of the tool worked well together.","Some parts of the tool did not seem to fit with the rest.","Most people would learn to use this tool quickly.","The tool was awkward to use.","I felt confident using the tool.","I had to learn a lot before I could start using the tool."];
+const EXTRA=["This tool would help me choose a façade for a New Zealand house.","The results were easy to understand.","I would trust the results, because their sources are shown."];
+
+const state={zone:1,ff:2,cb:"up",cc:"inst",sel:"TW",mode:"test",px:"cost",preset:"bal",
+  weights:Object.fromEntries(CRIT.map(c=>[c.k,c.w])),include:Object.fromEntries(CLAD.map(c=>[c.k,true])),
+  nt:JSON.parse(JSON.stringify(NT)),calc:false,depth:90,batt:2.2,target:2.0,pairs:Array(10).fill(0)};
+const en={price:39.3,heater:"hp",cop:3,air:false,ach50:3,vent:"hrv",cAir:4000,cHrv:9000,cExt:900,n0:0.5,nv:0.35,eta:75,sfp:0.45};
+
+const $=s=>document.querySelector(s);
+const fmt=(v,d=1)=>(+v).toLocaleString("en-NZ",{minimumFractionDigits:d,maximumFractionDigits:d});
+const money=v=>"$"+Math.round(v).toLocaleString("en-NZ");
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const copNow=()=>en.heater==="hp"?en.cop:1;
+const ntv=(k,c)=>k==="carbon"?state.nt[c][state.cb]:k==="cost"?state.nt[c][state.cc==="inst"?"cost":"mat"]:state.nt[c][k];
+
+// ---------- wall physics (ISO 6946 combined method) ----------
+function combined(Ro,Rb,Rs,Ri,fs){const fb=1-fs;const up=1/(fb/(Ro+Rb+Ri)+fs/(Ro+Rs+Ri));const lo=Ro+1/(fb/Rb+fs/Rs)+Ri;return(up+lo)/2}
+function wallTested(k,f){const L=LAY[k];return combined(RSE+L.rc_+RWRAP,L.rc+RROCK,L.sd/1000/LAMW,RPB+RSI,f)}
+function wallDesign(k,f,batt=state.batt,depth=state.depth){const L=LAY[k];return combined(RSE+L.rc_+L.rd+RWRAP,batt,depth/1000/LAMW,RPB+RSI,f)}
+const wallNow=(k,f)=>state.calc?wallDesign(k,f):wallTested(k,f);
+function battNeeded(k,f,target,depth){for(let b=0.5;b<=8.001;b+=0.1){if(wallDesign(k,f,b,depth)>=target)return b}return null}
+// heating per m2 of floor for a façade at the selected framing, before airtightness
+function heatBase(k,z=state.zone,i=state.ff){
+  const sim=D[z][k][i];if(!state.calc)return sim;const f=FF[i]/100;
+  return sim+AOP*(1/wallDesign(k,f)-1/wallTested(k,f))*SENS[z]/AREA}
+function heatUnc(k,z=state.zone,i=state.ff){const c=CK[k],f=FF[i]/100;return AOP*(1/wallNow(k,f))*(c.u/c.R)*SENS[z]/AREA}
+function airCalc(z){
+  const ninf=en.ach50/20;let neff,flow;
+  if(en.vent==="hrv"){neff=ninf+en.nv*(1-en.eta/100);flow=en.nv*VOL}
+  else{neff=Math.max(ninf,en.nv);flow=Math.max(0,en.nv-ninf)*VOL}
+  const dn=en.n0-neff,dH=0.33*dn*VOL,heat=dH*SENS[z];
+  const fan=en.sfp*flow*8760/1000,elec=heat/copNow()-fan,dollars=elec*en.price/100;
+  const cost=en.cAir+(en.vent==="hrv"?en.cHrv:en.cExt);
+  return{ninf,neff,dn,dH,heat,fan,elec,dollars,cost,pay:dollars>0?cost/dollars:Infinity}}
+const airSave=(z=state.zone)=>en.air?airCalc(z).heat/AREA:0;
+const heatNow=(k,z=state.zone,i=state.ff)=>heatBase(k,z,i)-airSave(z);
+
+// ---------- controls ----------
+function buildControls(){
+  $("#zones").innerHTML=ZONES.map(z=>`<button class="chip" id="zone-${z.z}" aria-pressed="${z.z===state.zone}" data-z="${z.z}">Zone ${z.z}<small>${z.city}</small></button>`).join("");
+  $("#zones").onclick=e=>{const b=e.target.closest("button");if(!b)return;state.zone=+b.dataset.z;buildControls();render()};
+  $("#framing").innerHTML=FF.map((f,i)=>`<button class="chip" id="ff-${i}" aria-pressed="${i===state.ff}" data-i="${i}">${f}%</button>`).join("");
+  $("#framing").onclick=e=>{const b=e.target.closest("button");if(!b)return;state.ff=+b.dataset.i;buildControls();render()};
+}
+function buildWeights(){
+  $("#presets").innerHTML=PRESETS.map(p=>`<button class="chip" data-p="${p.k}" aria-pressed="${state.preset===p.k}">${p.n}</button>`).join("");
+  const p=PRESETS.find(x=>x.k===state.preset);$("#preset-note").textContent=p?p.note:"Custom weights.";
+  $("#weights").innerHTML=CRIT.map(c=>`<div class="slider"><label for="w-${c.k}">${c.name}</label><output id="o-${c.k}">${fmt(state.weights[c.k],state.weights[c.k]%1?1:0)}</output><input type="range" id="w-${c.k}" min="0" max="5" step="0.1" value="${state.weights[c.k]}"></div>`).join("");
+  CRIT.forEach(c=>{$("#w-"+c.k).oninput=e=>{state.weights[c.k]=+e.target.value;state.preset=null;$("#o-"+c.k).textContent=fmt(+e.target.value,+e.target.value%1?1:0);
+    document.querySelectorAll("#presets .chip").forEach(b=>b.setAttribute("aria-pressed","false"));$("#preset-note").textContent="Custom weights.";render()}});
+  $("#include").innerHTML=CLAD.map(c=>`<label><input type="checkbox" id="inc-${c.k}" ${state.include[c.k]?"checked":""}> ${c.name}</label>`).join("");
+  CLAD.forEach(c=>{$("#inc-"+c.k).onchange=e=>{state.include[c.k]=e.target.checked;render()}});
+}
+function bindPresets(){
+  $("#presets").onclick=e=>{const b=e.target.closest("button");if(!b)return;const p=PRESETS.find(x=>x.k===b.dataset.p);
+    state.preset=p.k;state.weights={...p.w};
+    if(p.k==="prac"){state.ff=2;en.air=true;$("#air").checked=true;segEnergy();buildControls()}
+    buildWeights();render()};
+}
+// pairwise comparison (AHP)
+const PAIRS=[];for(let i=0;i<5;i++)for(let j=i+1;j<5;j++)PAIRS.push([i,j]);
+const RI5=1.12;
+function pairVal(v){return v>=0?v+1:1/(1-v)}
+function ahp(){
+  const n=5,A=Array.from({length:n},()=>Array(n).fill(1));
+  PAIRS.forEach(([i,j],p)=>{const a=pairVal(state.pairs[p]);A[i][j]=a;A[j][i]=1/a});
+  let w=Array(n).fill(1/n);
+  for(let it=0;it<100;it++){const nw=A.map(r=>r.reduce((s,x,j)=>s+x*w[j],0));const s=nw.reduce((a,b)=>a+b,0);w=nw.map(x=>x/s)}
+  const Aw=A.map(r=>r.reduce((s,x,j)=>s+x*w[j],0));const lmax=Aw.reduce((s,x,i)=>s+x/w[i],0)/n;
+  const CI=(lmax-n)/(n-1);return{w,CR:CI/RI5}}
+function pairText(p){const [i,j]=PAIRS[p],v=state.pairs[p];if(v===0)return"Equally important";
+  const a=CRIT[v>0?i:j].name,b=CRIT[v>0?j:i].name,m=Math.abs(v)+1;
+  const word=m<=2?"slightly":m<=4?"moderately":m<=6?"strongly":m<=8?"very strongly":"extremely";
+  return `${a} ${word} more important than ${b.toLowerCase()} (${m})`}
+function buildPairs(){
+  $("#pairs").innerHTML=PAIRS.map(([i,j],p)=>`<div class="pair"><div class="ends"><span>${CRIT[i].name}</span><span>${CRIT[j].name}</span></div>
+    <input type="range" min="-8" max="8" step="1" value="${-state.pairs[p]}" id="pr-${p}" aria-label="${CRIT[i].name} compared with ${CRIT[j].name}"><output id="po-${p}">${pairText(p)}</output></div>`).join("");
+  PAIRS.forEach((_,p)=>{$("#pr-"+p).oninput=e=>{state.pairs[p]=-(+e.target.value);$("#po-"+p).textContent=pairText(p);showCR()}});
+  showCR();
+  $("#ahp-use").onclick=()=>{const r=ahp();const mx=Math.max(...r.w);CRIT.forEach((c,i)=>state.weights[c.k]=Math.round(r.w[i]/mx*50)/10);
+    state.preset=null;buildWeights();$("#preset-note").textContent=`Weights from pairwise comparison (consistency ratio ${fmt(r.CR,2)}).`;render()};
+}
+function showCR(){const r=ahp();const ok=r.CR<0.10;
+  $("#cr").innerHTML=`Weights: ${CRIT.map((c,i)=>`${c.name.split(" ")[0]} ${fmt(r.w[i]*100,0)}%`).join(", ")}<br>Consistency ratio <b class="${ok?"pass":"fail"}">${fmt(r.CR,2)}</b> ${ok?"(acceptable)":"(above 0.10: revise some comparisons)"}`;
+  $("#ahp-use").disabled=!ok}
+function buildScores(){
+  const cols=[
+   {k:"cost",h:"Cost",u:state.cc==="inst"?"$/m² installed":"$/m² materials",min:0,max:2000,step:0.1},
+   {k:"carbon",h:"Embodied carbon",u:"kgCO₂e/m² of façade",min:-500,max:1000,step:0.1},
+   {k:"maint",h:"Maintenance interval",u:"years",min:1,max:100,step:1},
+   {k:"market",h:"Market acceptance",u:"rating 1–5",min:1,max:5,step:1}];
+  ["up","wl"].forEach(b=>$("#cb-"+b).setAttribute("aria-pressed",state.cb===b));
+  ["inst","mat"].forEach(b=>$("#cc-"+b).setAttribute("aria-pressed",state.cc===b));
+  $("#scores").innerHTML=`<thead><tr><th>Cladding</th>${cols.map(c=>`<th>${c.h}<small>${c.u}</small></th>`).join("")}</tr></thead><tbody>`+
+   CLAD.map(c=>`<tr><td>${c.name}</td>${cols.map(k=>`<td><input type="number" min="${k.min}" max="${k.max}" step="${k.step}" id="s-${c.k}-${k.k}" value="${ntv(k.k,c.k)}" aria-label="${c.name} ${k.h}"></td>`).join("")}</tr>`).join("")+"</tbody>";
+  CLAD.forEach(c=>cols.forEach(k=>{$(`#s-${c.k}-${k.k}`).oninput=e=>{
+    const raw=parseFloat(e.target.value);if(!isFinite(raw))return;const v=Math.min(k.max,Math.max(k.min,raw));
+    state.nt[c.k][k.k==="carbon"?state.cb:k.k==="cost"?(state.cc==="inst"?"cost":"mat"):k.k]=v;render()}}));
+}
+function segEnergy(){
+  document.querySelectorAll("#heater .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.h===en.heater));
+  document.querySelectorAll("#vent .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===en.vent));
+  $("#copf").hidden=en.heater!=="hp";$("#airopts").hidden=!en.air;
+  $("#c-vent").value=en.vent==="hrv"?en.cHrv:en.cExt;$("#l-vent").textContent=en.vent==="hrv"?"Heat recovery ventilation cost ($)":"Extract fan cost ($)"}
+function bindEnergy(){
+  const num=(id,key)=>{$("#"+id).oninput=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){en[key]=v;render()}}};
+  num("price","price");num("cop","cop");num("ach50","ach50");num("c-air","cAir");num("a-n0","n0");num("a-nv","nv");num("a-eta","eta");num("a-sfp","sfp");
+  $("#c-vent").oninput=e=>{const v=parseFloat(e.target.value);if(isFinite(v)){en[en.vent==="hrv"?"cHrv":"cExt"]=v;render()}};
+  $("#heater").onclick=e=>{const b=e.target.closest("button");if(!b)return;en.heater=b.dataset.h;segEnergy();render()};
+  $("#vent").onclick=e=>{const b=e.target.closest("button");if(!b)return;en.vent=b.dataset.v;segEnergy();render()};
+  $("#air").onchange=e=>{en.air=e.target.checked;segEnergy();render()};
+  segEnergy();
+}
+function segCalc(){$("#calcopts").hidden=!state.calc;$("#calc-off").hidden=state.calc;
+  document.querySelectorAll("#depth .chip").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.d===state.depth))}
+function bindCalc(){
+  $("#calc").onchange=e=>{state.calc=e.target.checked;if(state.calc)state.mode="sugg";segCalc();render()};
+  $("#depth").onclick=e=>{const b=e.target.closest("button");if(!b)return;state.depth=+b.dataset.d;segCalc();render()};
+  $("#batt").oninput=e=>{const v=parseFloat(e.target.value);if(isFinite(v)&&v>0){state.batt=v;render()}};
+  $("#target").oninput=e=>{const v=parseFloat(e.target.value);if(isFinite(v)&&v>0){state.target=v;render()}};
+  segCalc();
+}
+function bindData(){
+  ["up","wl"].forEach(b=>{$("#cb-"+b).onclick=()=>{state.cb=b;buildScores();render()}});
+  ["inst","mat"].forEach(b=>{$("#cc-"+b).onclick=()=>{state.cc=b;buildScores();render()}});
+  $("#reset").onclick=()=>{state.nt=JSON.parse(JSON.stringify(NT));buildScores();render()};
+  ["test","sugg"].forEach(m=>{$("#m-"+m).onclick=()=>{state.mode=m;renderDetails()}});
+  ["cost","carbon"].forEach(p=>{$("#px-"+p).onclick=()=>{state.px=p;drawPareto()}});
+  $("#factabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;state.sel=b.dataset.fac;renderDetails()};
+}
+
+// ---------- ranking ----------
+function norm(vals,lowerBetter){const mn=Math.min(...vals),mx=Math.max(...vals);if(mx-mn<1e-9)return null;
+  return vals.map(v=>lowerBetter?(mx-v)/(mx-mn):(v-mn)/(mx-mn))}
+function rank(){
+  const opts=CLAD.filter(c=>state.include[c.k]);if(!opts.length)return[];
+  const heat=opts.map(c=>heatNow(c.k));const n={heat:norm(heat,true)};
+  ["cost","carbon","maint","market"].forEach(k=>n[k]=norm(opts.map(c=>ntv(k,c.k)),NTDIR[k]));
+  const active=CRIT.filter(c=>n[c.k]&&state.weights[c.k]>0);state.active=active.map(c=>c.k);
+  const wsum=active.reduce((s,c)=>s+state.weights[c.k],0)||1;
+  return opts.map((c,i)=>{const parts=active.map(cr=>({k:cr.k,col:cr.col,v:state.weights[cr.k]*n[cr.k][i]/wsum}));
+    return{c,heat:heat[i],score:parts.reduce((s,p)=>s+p.v,0),parts}}).sort((a,b)=>b.score-a.score||a.heat-b.heat)}
+const payTxt=a=>a.dollars<=0?"never (costs more to run)":a.pay>50?"over 50 years":fmt(a.pay,0)+" years";
+
+function render(){
+  const z=ZONES.find(x=>x.z===state.zone),ff=FF[state.ff],r=rank();state.last=r;
+  const twh=heatNow("TW");
+  let sum=r.length?`<b>${r[0].c.name}</b><span>ranks first in Zone ${z.z} (${z.city}) at ${ff}% framing${state.calc?`, with R${fmt(state.batt,1)} insulation in a ${state.depth} mm frame`:""}</span>`:`<span>Select at least one cladding.</span>`;
+  if(r.length>1){const a=r[0],b=r[1],d=Math.abs(a.heat-b.heat),u=Math.hypot(heatUnc(a.c.k),heatUnc(b.c.k));
+    if(d<u)sum+=`<span class="tie">The heating difference between ${a.c.name.toLowerCase()} and ${b.c.name.toLowerCase()} (${fmt(d,2)} kWh/m²) is within the measurement uncertainty (±${fmt(u,2)}), so they are tied on heating.</span>`}
+  const idle=CRIT.filter(c=>state.weights[c.k]>0&&!(state.active||[]).includes(c.k)).map(c=>c.name.toLowerCase());
+  if(r.length&&idle.length)sum+=`<span style="flex-basis:100%;font-size:13px">Not scored because all options have the same value: ${idle.join(", ")}.</span>`;
+  $("#summary").innerHTML=sum;
+  if(en.air&&r.length){
+    const a=airCalc(state.zone);
+    $("#upgrade").innerHTML=`<div class="upg"><h3>Airtightness upgrade to ${fmt(en.ach50,1)} air changes per hour at 50 Pa, ${en.vent==="hrv"?"with heat recovery ventilation":"with extract fans"}</h3>
+      <div class="kpis">
+        <div class="kpi"><b>${money(a.cost)}</b><span>upfront cost</span></div>
+        <div class="kpi"><b>${fmt(Math.max(a.heat,0),0)} kWh</b><span>heating saved per year (${fmt(a.heat/AREA,1)} kWh/m²)</span></div>
+        <div class="kpi"><b>${fmt(a.fan,0)} kWh</b><span>fan electricity per year</span></div>
+        <div class="kpi"><b style="color:var(${a.dollars>0?"--good":"--warn"})">${a.dollars<0?"−":""}${money(Math.abs(a.dollars))}</b><span>${a.dollars>=0?"saved":"extra cost"} per year on electricity</span></div>
+        <div class="kpi"><b>${payTxt(a)}</b><span>simple payback</span></div>
+      </div>
+      <p class="note">Air leakage for heat loss falls from ${fmt(en.n0,2)} to ${fmt(Math.max(a.neff,0),2)} air changes per hour. The saving is the same for every façade, so it lowers the heating figures below but does not change the ranking. With a heat pump, each kWh of heat costs only a third as much, so the fan electricity can outweigh the money saved. This is an estimate from a simplified calculation, not a simulation; see the data panel for the method.</p>
+      <div class="tablebox"><table style="margin-top:8px"><thead><tr><th>Zone</th><th>Heating saved (kWh/yr)</th><th>Net saving ($/yr)</th><th>Payback</th></tr></thead><tbody>${ZONES.map(zz=>{const b=airCalc(zz.z);return `<tr${zz.z===state.zone?' style="font-weight:600"':""}><td>${zz.z} ${zz.city}</td><td>${fmt(b.heat,0)}</td><td>${b.dollars<0?"−":""}${money(Math.abs(b.dollars))}</td><td>${payTxt(b)}</td></tr>`}).join("")}</tbody></table></div></div>`;
+  }else $("#upgrade").innerHTML="";
+  $("#legend").innerHTML=CRIT.filter(c=>(state.active||[]).includes(c.k)).map(c=>`<span><i class="sw" style="background:var(${c.col})"></i>${c.name}</span>`).join("");
+  $("#ranking").innerHTML=r.map((o,i)=>{
+    const d=(o.heat-twh)/twh*100,cool=state.ff===1?`<span>Cooling <strong>${fmt(D[state.zone][o.c.k][3],2)}</strong> kWh/m²</span>`:"";
+    const dtxt=o.c.k==="TW"?"reference":`<span class="${d<=0?"delta-good":"delta-bad"}">${d>0?"+":""}${fmt(d)}%</span> vs timber`;
+    const est=(state.calc||en.air)?" (estimate)":"";
+    return `<div class="rank ${i===0?"top":""}">
+      <div class="pos">${i+1}</div>
+      <div class="name"><button class="facbtn" data-fac="${o.c.k}" aria-label="Show the layers of ${o.c.name}"><i class="sw" style="background:var(${o.c.col})"></i>${o.c.name}</button></div>
+      <div class="score">${fmt(o.score*100,0)}<small>score / 100</small></div>
+      <div class="bar" aria-hidden="true">${o.parts.map(p=>`<i style="width:${(p.v*100).toFixed(1)}%;background:var(${p.col})"></i>`).join("")}</div>
+      <div class="facts"><span>Heating <strong>${fmt(o.heat,2)}</strong> <span class="unc">±${fmt(heatUnc(o.c.k),2)}</span> kWh/m²${est}</span><span><strong>${fmt(o.heat*AREA,0)}</strong> kWh/year</span><span>Heating cost <strong>${money(o.heat*AREA/copNow()*en.price/100)}</strong>/year</span><span>${dtxt}</span>${cool}<span>Whole-façade R <strong>${fmt(wallNow(o.c.k,ff/100),2)}</strong></span><span>Cost <strong>$${fmt(ntv("cost",o.c.k),0)}</strong>/m² ${state.cc==="inst"?"installed":"materials"}</span><span>Carbon <strong>${fmt(ntv("carbon",o.c.k),1)}</strong> kgCO₂e/m² ${state.cb==="up"?"upfront":"whole life"}</span><span>Maintenance <strong>${fmt(ntv("maint",o.c.k),0)}</strong> years</span><span>Market <strong>${fmt(ntv("market",o.c.k),0)}</strong>/5</span></div>
+    </div>`}).join("");
+  // insulation needed
+  if(state.calc){const f=ff/100;const need=CLAD.map(c=>{const b=battNeeded(c.k,f,state.target,state.depth);return `${c.name.toLowerCase()} ${b?"R"+fmt(b,1):"over R8"}`});
+    $("#need").textContent=`Insulation needed in a ${state.depth} mm frame to reach R${fmt(state.target,1)} at ${ff}% framing: ${need.join("; ")}. Check that a product of this R-value is made for this frame depth.`}
+  renderDetails();renderReg();renderLevers();drawPareto();drawChart();
+  $("#allzones").innerHTML=`<thead><tr><th>Zone</th>${CLAD.map(c=>`<th>${c.name}</th>`).join("")}</tr></thead><tbody>`+
+    ZONES.map(zz=>{const row=CLAD.map(c=>heatNow(c.k,zz.z));const mn=Math.min(...row);
+      return `<tr><td>${zz.z} ${zz.city}</td>${row.map(v=>`<td${v===mn?' style="font-weight:600;color:var(--accent)"':""}>${fmt(v,2)}</td>`).join("")}</tr>`}).join("")+"</tbody>";
+}
+
+// ---------- section drawing ----------
+function layersFor(k,mode){
+  const L=LAY[k],c=[];
+  const clad={t:L.ct,n:`${L.ct<1?L.ct:L.ct} mm ${L.cl}`,fill:`var(${CK[k].col})`};
+  if(mode==="test"){
+    return[clad,{t:0,n:"Building wrap",wrap:1},{t:L.tc,n:`${L.tc} mm air cavity inside the frame`,fill:"var(--air)"},
+      {t:50,n:"50 mm Rockwool batt, R1.45",fill:"var(--ins)",ins:1},{t:10,n:"10 mm plasterboard",fill:"var(--gyp)"}].map((x,i)=>({...x,frame:(i===2||i===3)}))
+  }
+  return[clad,{t:L.dc,n:`${L.dc} mm drained cavity${k==="BR"?" (40 mm minimum; BRANZ recommends 50 mm)":" (18–25 mm in E2/AS1 practice)"}`,fill:"var(--air)"},
+    {t:0,n:"Building wrap",wrap:1},{t:state.depth,n:`${state.depth} × 45 mm radiata pine frame, R${fmt(state.batt,1)} insulation`,fill:"var(--ins)",ins:1,frame:1},
+    {t:10,n:"10 mm plasterboard",fill:"var(--gyp)"}]
+}
+function sectionSVG(k,mode,small){
+  const ls=layersFor(k,mode);const W=560,H=small?120:150,side=46,minw=12;
+  const thick=ls.map(l=>l.wrap?0:l.t);const fixed=ls.reduce((s,l)=>s+(l.wrap?4:0),0);
+  let sc=(W-2*side-fixed)/thick.reduce((a,b)=>a+b,0);
+  // keep thin layers visible: give them a minimum width and rescale the rest
+  for(let it=0;it<4;it++){const thin=ls.filter(l=>!l.wrap&&l.t*sc<minw);const thinW=thin.length*minw;const rest=ls.filter(l=>!l.wrap&&l.t*sc>=minw).reduce((s,l)=>s+l.t,0);sc=(W-2*side-fixed-thinW)/rest}
+  const top=small?34:44,h=small?50:64;let x=side;const pos=[];const id=small?"hs":"hl";
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Horizontal section through the ${CK[k].name.toLowerCase()} façade, ${mode==="test"?"tested sample":"suggested build-up"}">`;
+  s+=`<defs><pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="var(--muted)" stroke-width="0.7" opacity=".55"/></pattern></defs>`;
+  s+=`<text x="4" y="${top+h/2+4}" class="dim">Outside</text><text x="${W-4}" y="${top+h/2+4}" class="dim" text-anchor="end">Inside</text>`;
+  ls.forEach(l=>{const w=l.wrap?4:Math.max(l.t*sc,minw);pos.push({x,w,l});
+    if(l.wrap)s+=`<rect x="${x+1}" y="${top-3}" width="2" height="${h+6}" fill="var(--ink)"/>`;
+    else{s+=`<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="${l.fill}" stroke="var(--line)" stroke-width=".6"/>`;if(l.ins)s+=`<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="url(#${id})"/>`}
+    x+=w});
+  const fx=pos.filter(p=>p.l.frame);if(fx.length){const x0=fx[0].x,x1=fx[fx.length-1].x+fx[fx.length-1].w;
+    s+=`<rect x="${x0}" y="${top+h-16}" width="${x1-x0}" height="16" fill="var(--wood)" stroke="var(--muted)" stroke-width=".6"/>`;
+    if(x1-x0>90)s+=`<text x="${(x0+x1)/2}" y="${top+h-4.5}" text-anchor="middle" style="font-size:9.5px">stud at ${FF[state.ff]}% of the area</text>`}
+  pos.forEach((p,i)=>{const cx=p.x+p.w/2;const off=(i%2)*12;
+    s+=`<line class="ld" x1="${cx}" x2="${cx}" y1="${top-3}" y2="${top-12-off+6}"/><circle cx="${cx}" cy="${top-14-off}" r="7" fill="var(--panel)" stroke="var(--ink)" stroke-width=".8"/><text x="${cx}" y="${top-10.5-off}" text-anchor="middle" style="font-size:9.5px;font-weight:600">${i+1}</text>`;
+    if(!p.l.wrap)s+=`<text x="${cx}" y="${top+h+14}" text-anchor="middle" class="dim">${p.l.t<1?p.l.t:Math.round(p.l.t)}</text>`});
+  s+=`<text x="${W/2}" y="${top+h+30}" text-anchor="middle" class="dim">thickness in mm</text></svg>`;
+  return s+`<ol class="src" style="margin:4px 0 0;columns:${small?1:2};column-gap:24px">${ls.map(l=>`<li>${esc(l.n)}</li>`).join("")}</ol>`}
+function renderDetails(){
+  const k=state.sel,c=CK[k],f=FF[state.ff]/100;
+  $("#factabs").innerHTML=CLAD.map(x=>`<button class="chip" data-fac="${x.k}" aria-pressed="${x.k===k}"><i class="sw" style="background:var(${x.col});margin-right:6px"></i>${x.name}</button>`).join("");
+  ["test","sugg"].forEach(m=>$("#m-"+m).setAttribute("aria-pressed",state.mode===m));
+  $("#section").innerHTML=sectionSVG(k,state.mode,false);
+  const rt=wallTested(k,f),rd=wallDesign(k,f);
+  $("#secnote").innerHTML=state.mode==="test"
+    ?`Layers of the sample tested in the hot box (Paper 4, Table 1). Measured R ${fmt(c.R,2)} ± ${fmt(c.u,3)} m²·K/W at 8.3% framing. As a house façade at ${FF[state.ff]}% framing, its whole-wall R is ${fmt(rt,2)}.`
+    :`A suggested build-up with the same cladding, a drained cavity and the insulation set in panel 3 (R${fmt(state.batt,1)}, ${state.depth} mm frame). Whole-façade R at ${FF[state.ff]}% framing: ${fmt(rd,2)} m²·K/W. ${rd>=state.target-1e-9?"This meets":"This does not meet"} the target of R${fmt(state.target,1)} set in panel 3. Thicknesses are illustrative; follow the manufacturer's literature and E2/AS1 for the actual details.`;
+  // R by method chart
+  const mx=2.3,bar=(v,col,lab,u)=>`<div class="lever" style="grid-template-columns:minmax(0,120px) minmax(0,1fr) 70px"><span>${lab}</span><span class="track"><i style="width:${v/mx*100}%;background:var(${col})"></i></span><b>${fmt(v,2)}${u?` ±${fmt(u,3)}`:""}</b></div>`;
+  $("#rmethods").innerHTML=bar(c.R,"--accent","Hot box (measured)",c.u)+bar(c.iso,"--metal","ISO 6946 hand calculation")+bar(c.ep,"--c-carbon","EnergyPlus model")+`<p class="note">Sample at 8.3% framing, air-to-air R (m²·K/W). The model was within 5% of every measurement.</p>`;
+  // framing penalty
+  const e0=D[state.zone][k][0],e2=D[state.zone][k][2],kwh=(e2-e0)*AREA;
+  const hs=CLAD.map(x=>D[state.zone][x.k][state.ff]),gap=(Math.max(...hs)-Math.min(...hs))*AREA;
+  $("#fpen").innerHTML=`<p style="margin:0">Raising framing from 8.3% to 38% adds <b>${fmt(kwh,0)} kWh</b> a year (<b>${money(kwh/copNow()*en.price/100)}</b>) to the heating of the ${c.name.toLowerCase()} house in Zone ${state.zone}.</p><p class="note">The gap between the best and worst cladding at ${FF[state.ff]}% framing is ${fmt(gap,0)} kWh a year, so framing matters about as much as the cladding choice.</p>`;
+  // thermal mass
+  if(k==="BR"){$("#mass").innerHTML=`<table><thead><tr><th>House at 8.3% framing</th><th>Auckland</th><th>Queenstown</th></tr></thead><tbody>
+    <tr><td>Brick, with heat storage</td><td>7.12</td><td>56.90</td></tr><tr><td>Brick, heat storage removed</td><td>7.51</td><td>57.96</td></tr><tr><td>Timber weatherboard</td><td>7.44</td><td>57.62</td></tr></tbody></table>
+    <p class="note">Heating in kWh/m². Without its heat storage, brick needs slightly more heating than timber, as the R-values predict. Its advantage comes from thermal mass, which smooths the heat flow through the façade: in Auckland the brick façade lost 1,717 kWh and gained 189 kWh over the year, against 1,779 and 251 kWh for timber, for the same net loss (Paper 4). This effect has not yet been measured, because the hot-box tests were steady-state.</p>`}
+  else $("#mass").innerHTML=`<p class="note" style="margin:0">${c.name} is a lightweight cladding, so its heating demand follows its R-value. Select brick to see the thermal mass effect.</p>`;
+}
+// hover popover and click selection
+function bindFacadePointers(){
+  const pop=$("#pop");const canHover=matchMedia("(hover:hover)").matches;
+  document.addEventListener("click",e=>{const b=e.target.closest("[data-fac]");if(!b||b.closest("#factabs"))return;
+    state.sel=b.dataset.fac;renderDetails();pop.hidden=true;$("#details").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"})});
+  if(!canHover)return;
+  document.addEventListener("mouseover",e=>{const b=e.target.closest(".facbtn,[data-pt]");if(!b)return;const k=b.dataset.fac;
+    pop.innerHTML=`<h4>${CK[k].name}: ${state.mode==="test"?"tested sample":"suggested build-up"}</h4><div class="sec">${sectionSVG(k,state.mode,true)}</div><p class="note" style="margin:2px 0 0">Click for details.</p>`;
+    pop.hidden=false;const r=b.getBoundingClientRect();const pw=pop.offsetWidth,ph=pop.offsetHeight;
+    let left=Math.min(Math.max(16,r.left),innerWidth-pw-16),top=r.bottom+8;if(top+ph>innerHeight-8)top=Math.max(8,r.top-ph-8);
+    pop.style.left=left+"px";pop.style.top=top+"px"});
+  document.addEventListener("mouseout",e=>{const b=e.target.closest(".facbtn,[data-pt]");if(b&&!b.contains(e.relatedTarget))pop.hidden=true});
+}
+
+// ---------- regulation check ----------
+function renderReg(){
+  const f=FF[state.ff]/100,opts=CLAD.filter(c=>state.include[c.k]);
+  $("#regnote").textContent=`Whole-façade R-value of each ${state.calc?`designed façade (R${fmt(state.batt,1)} insulation, ${state.depth} mm frame)`:"tested façade (R1.45 insulation)"} at ${FF[state.ff]}% framing.${state.ff<2?" The H1/AS1 sixth edition requires the calculation method to assume at least 38% framing.":""}`;
+  $("#reg").innerHTML=`<thead><tr><th>Requirement</th><th>R needed</th>${opts.map(c=>`<th>${c.name}<small>R ${fmt(wallNow(c.k,f),2)}</small></th>`).join("")}</tr></thead><tbody>`+
+   REGS.map(g=>`<tr><td>${g.n}</td><td>${fmt(g.R,1)}</td>${opts.map(c=>{const ok=wallNow(c.k,f)>=g.R-1e-9;return `<td class="${ok?"pass":"fail"}">${ok?"Meets":"Short by "+fmt(g.R-wallNow(c.k,f),2)}</td>`}).join("")}</tr>`).join("")+"</tbody>";
+}
+// ---------- levers ----------
+function renderLevers(){
+  const z=state.zone,i=state.ff,top=(state.last&&state.last[0])?state.last[0].c.k:"TW";
+  const hs=CLAD.map(c=>D[z][c.k][i]);const items=[
+   {n:"Cladding choice (best vs worst)",v:(Math.max(...hs)-Math.min(...hs))*AREA},
+   {n:`Framing 38% → 8.3% (${CK[top].name.toLowerCase()})`,v:(D[z][top][2]-D[z][top][0])*AREA}];
+  const a=airCalc(z);items.push({n:`Airtightness to ${fmt(en.ach50,1)} at 50 Pa (${en.vent==="hrv"?"heat recovery":"extract fans"})`,v:Math.max(a.heat,0),est:1});
+  const f=FF[i]/100;const dIns=AOP*(1/wallTested(top,f)-1/wallDesign(top,f))*SENS[z];
+  items.push({n:`Insulation R1.45 → R${fmt(state.batt,1)} in ${state.depth} mm frame`,v:dIns,est:1});
+  const mx=Math.max(...items.map(x=>Math.abs(x.v)),1);
+  $("#levers").innerHTML=items.map(x=>`<div class="lever"><span>${x.n}${x.est?" *":""}</span><span class="track"><i style="width:${Math.max(0,x.v)/mx*100}%"></i></span><b>${x.v<0?"−":""}${fmt(Math.abs(x.v),0)} kWh</b></div>`).join("")+`<p class="note" style="margin-top:6px">* Estimate. Values are kWh of heat a year for the whole house; with the current electricity price and heating system, 1,000 kWh of heat costs ${money(1000/copNow()*en.price/100)}.</p>`;
+}
+// ---------- Pareto ----------
+function drawPareto(){
+  ["cost","carbon"].forEach(p=>$("#px-"+p).setAttribute("aria-pressed",state.px===p));
+  const opts=CLAD.filter(c=>state.include[c.k]);const svg=$("#pareto");if(!opts.length){svg.innerHTML="";return}
+  const pts=opts.map(c=>({c,x:heatNow(c.k),y:ntv(state.px,c.k)}));
+  pts.forEach(p=>p.nd=!pts.some(q=>q!==p&&q.x<=p.x&&q.y<=p.y&&(q.x<p.x||q.y<p.y)));
+  const W=640,H=260,m={l:56,r:150,t:16,b:40};const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+  const pad=(a,b)=>{const d=(b-a)||Math.abs(a)*0.1||1;return[a-d*0.15,b+d*0.15]};
+  const [x0,x1]=pad(Math.min(...xs),Math.max(...xs)),[y0,y1]=pad(Math.min(...ys),Math.max(...ys));
+  const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+  let s=`<line x1="${m.l}" x2="${W-m.r}" y1="${H-m.b}" y2="${H-m.b}" stroke="var(--line)"/><line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${H-m.b}" stroke="var(--line)"/>`;
+  for(let t=0;t<=4;t++){const vx=x0+(x1-x0)*t/4,vy=y0+(y1-y0)*t/4;
+    s+=`<text x="${X(vx)}" y="${H-m.b+16}" text-anchor="middle">${fmt(vx,1)}</text><text x="${m.l-6}" y="${Y(vy)+4}" text-anchor="end">${fmt(vy,0)}</text>`}
+  s+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" text-anchor="middle">Heating (kWh/m²)</text><text x="14" y="${(m.t+H-m.b)/2}" transform="rotate(-90 14 ${(m.t+H-m.b)/2})" text-anchor="middle">${state.px==="cost"?(state.cc==="inst"?"Cost ($/m² installed)":"Cost ($/m² materials)"):"Carbon (kgCO₂e/m²)"}</text>`;
+  const front=pts.filter(p=>p.nd).sort((a,b)=>a.x-b.x);
+  if(front.length>1)s+=`<polyline points="${front.map(p=>X(p.x)+","+Y(p.y)).join(" ")}" fill="none" stroke="var(--accent)" stroke-dasharray="4 3"/>`;
+  pts.forEach(p=>{s+=`<g data-fac="${p.c.k}" data-pt="1" style="cursor:pointer"><circle cx="${X(p.x)}" cy="${Y(p.y)}" r="7" fill="var(${p.c.col})"/>${p.nd?`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="11" fill="none" stroke="var(--accent)" stroke-width="2"/>`:""}<text class="lbl" x="${X(p.x)+14}" y="${Y(p.y)+4}">${p.c.name}</text><title>${p.c.name}: ${fmt(p.x,2)} kWh/m², ${fmt(p.y,1)}</title></g>`});
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.setAttribute("width","100%");svg.style.minWidth="420px";svg.innerHTML=s;
+}
+function drawChart(){
+  const svg=$("#chart"),W=640,H=240,m={l:44,r:12,t:12,b:36};
+  const data=D[state.zone],max=Math.max(...CLAD.map(c=>data[c.k][2]));
+  const step=max>40?20:max>15?5:2,top=Math.ceil(max/step)*step;
+  const iw=W-m.l-m.r,ih=H-m.t-m.b,gw=iw/3,bw=gw/6;const y=v=>m.t+ih-(v/top)*ih;
+  let s=`<rect x="${m.l+state.ff*gw}" y="${m.t}" width="${gw}" height="${ih}" fill="var(--accent-soft)"></rect>`;
+  for(let v=0;v<=top;v+=step)s+=`<line class="axis" x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}"></line><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  FF.forEach((f,gi)=>{CLAD.forEach((c,ci)=>{const v=data[c.k][gi],x=m.l+gi*gw+bw*(ci+1);
+      s+=`<rect x="${x}" y="${y(v)}" width="${bw*0.86}" height="${m.t+ih-y(v)}" fill="var(${c.col})"><title>${c.name}, ${f}%: ${fmt(v,2)} kWh/m²</title></rect>`});
+    s+=`<text x="${m.l+gi*gw+gw/2}" y="${H-14}" text-anchor="middle">${f}% framing</text>`});
+  s+=`<text x="12" y="${m.t+ih/2}" transform="rotate(-90 12 ${m.t+ih/2})" text-anchor="middle">kWh/m²</text>`;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.setAttribute("width","100%");svg.style.minWidth="420px";svg.innerHTML=s;
+}
+
+// ---------- summary download and print ----------
+function summaryHTML(){
+  const z=ZONES.find(x=>x.z===state.zone),r=state.last||[],f=FF[state.ff];
+  const rows=r.map((o,i)=>`<tr><td>${i+1}</td><td>${o.c.name}</td><td>${fmt(o.score*100,0)}</td><td>${fmt(o.heat,2)} ± ${fmt(heatUnc(o.c.k),2)}</td><td>${money(o.heat*AREA/copNow()*en.price/100)}</td><td>${fmt(wallNow(o.c.k,f/100),2)}</td><td>${fmt(ntv("cost",o.c.k),0)}</td><td>${fmt(ntv("carbon",o.c.k),1)}</td><td>${fmt(ntv("maint",o.c.k),0)}</td><td>${ntv("market",o.c.k)}</td></tr>`).join("");
+  const a=en.air?airCalc(state.zone):null;
+  return `<!doctype html><html lang="en-NZ"><head><meta charset="utf-8"><title>Façade selection summary</title><style>body{font-family:system-ui,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#1d2421}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #ccc;padding:5px;text-align:left}h1{font-size:22px}p,li{font-size:14px}</style></head><body>
+  <h1>NZ Façade Selector: summary</h1><p>Generated ${new Date().toLocaleString("en-NZ")}. Research prototype; supports, and does not replace, H1 compliance calculations.</p>
+  <h2>Inputs</h2><ul><li>Climate zone ${z.z} (${z.city}); framing fraction ${f}%</li><li>Façade: ${state.calc?`designed façade, R${fmt(state.batt,1)} insulation in a ${state.depth} mm frame with a drained cavity`:"tested façades (50 mm Rockwool, R1.45)"}</li>
+  <li>Weights: ${CRIT.map(c=>`${c.name} ${fmt(state.weights[c.k],1)}`).join(", ")}</li><li>Cost basis: ${state.cc==="inst"?"installed (Brunsdon, 2017)":"materials only (tested products)"}; carbon basis: ${state.cb==="up"?"upfront A1–A5":"whole of life A–C"} (thinkstep-anz, 2022)</li>
+  <li>Electricity ${fmt(en.price,1)} c/kWh; ${en.heater==="hp"?`heat pump, efficiency ${fmt(en.cop,1)}`:"electric heater"}</li>${a?`<li>Airtightness upgrade to ${fmt(en.ach50,1)} air changes per hour at 50 Pa with ${en.vent==="hrv"?"heat recovery ventilation":"extract fans"}: cost ${money(a.cost)}, heat saved ${fmt(a.heat,0)} kWh/yr, net ${a.dollars<0?"extra cost":"saving"} ${money(Math.abs(a.dollars))}/yr, payback ${payTxt(a)}</li>`:""}</ul>
+  <h2>Ranking</h2><table><thead><tr><th>#</th><th>Façade</th><th>Score</th><th>Heating (kWh/m²)</th><th>Heating cost/yr</th><th>Whole-façade R</th><th>Cost ($/m²)</th><th>Carbon (kgCO₂e/m²)</th><th>Maintenance (yr)</th><th>Market (1–5)</th></tr></thead><tbody>${rows}</tbody></table>
+  <h2>Method and sources</h2><p>Heating: EnergyPlus 24.2 simulations of the 156 m² BRANZ reference house (Sullivan et al., 2024) with façade models validated against hot-box tests (Paper 4). Insulation and airtightness results are simplified estimates. Whole-façade R: ISO 6946 combined method. Cost and maintenance: Brunsdon (2017). Embodied carbon: thinkstep-anz (2022). Market share: Clarke and Lockyer (2022).</p></body></html>`}
+async function download(){
+  const html=summaryHTML(),name=`facade-summary-zone${state.zone}.html`,msg=$("#dl-msg");msg.textContent="";
+  try{const u=URL.createObjectURL(new Blob([html],{type:"text/html"}));const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);msg.textContent="Summary downloaded."}
+  catch(e){msg.textContent="Downloads are blocked here. Use Print or save as PDF instead."}
+}
+
+// ---------- feedback ----------
+const feedbackApp = "nz-facade-v1";
+const validEndpoint = url => /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{12,}\/exec$/.test(url);
+async function sendToSheet(url, payload) {
+  if (!validEndpoint(url)) throw Error("configuration");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 35000);
+  try {
+    // A simple POST avoids a cross-origin OPTIONS preflight. Read the receipt.
+    const response = await fetch(url, {
+      method: "POST", mode: "cors", credentials: "omit", redirect: "follow",
+      referrerPolicy: "no-referrer", headers: {"Content-Type":"text/plain;charset=UTF-8"},
+      body: JSON.stringify(payload), signal: controller.signal
+    });
+    if (!response.ok) throw Error("network");
+    const receipt = await response.json();
+    if (!receipt || receipt.app !== feedbackApp) throw Error("unexpected");
+    if (receipt.ok !== true) throw Error(receipt.code || "failed");
+    return receipt;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function buildFeedback(){
+  $("#fb-ethics").textContent=ETHICS_NOTE;
+  const items=[...SUS,...EXTRA];
+  $("#sus").innerHTML=`<thead><tr><th>Statement</th>${[1,2,3,4,5].map(n=>`<th>${n}${n===1?"<br>Disagree":n===5?"<br>Agree":""}</th>`).join("")}</tr></thead><tbody>`+
+    items.map((t,i)=>`<tr><td>${i+1}. ${esc(t)}</td>${[1,2,3,4,5].map(n=>`<td><input type="radio" name="q${i}" value="${n}" aria-label="${n}" required></td>`).join("")}</tr>`).join("")+"</tbody>";
+  const form = $("#fb"), submit = form.querySelector('button[type="submit"]'), msg = $("#fb-msg");
+  const controls = Array.from(form.querySelectorAll("select,input,textarea,button"));
+  let sending = false, completed = false, previous = null;
+  if (!validEndpoint(FEEDBACK_ENDPOINT)) {
+    submit.disabled = true;
+    msg.textContent = "Feedback collection is not connected yet. No answers will be sent.";
+  }
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (sending || completed || !validEndpoint(FEEDBACK_ENDPOINT)) return;
+    const answers = items.map((_,i) => {
+      const radio = form.querySelector('input[name="q'+i+'"]:checked');
+      return radio ? Number(radio.value) : null;
+    });
+    const role = $("#fb-role").value;
+    if (!role || answers.some(n => !Number.isInteger(n) || n < 1 || n > 5)) {
+      msg.textContent = "Please answer every statement and choose your role.";
+      return;
+    }
+    const entry = {role, answers, comment:$("#fb-c").value.slice(0,2000), zone:state.zone};
+    const key = JSON.stringify(entry);
+    sending = true;
+    controls.forEach(el => { el.disabled = true; });
+    msg.textContent = "Saving your responses…";
+    try {
+      if (!previous || previous.key !== key) {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        previous = {key, id:Array.from(bytes, b => b.toString(16).padStart(2,"0")).join("")};
+      }
+      const payload = {app:feedbackApp, kind:"submit", id:previous.id, ...entry};
+      const receipt = await sendToSheet(FEEDBACK_ENDPOINT, payload);
+      if (receipt.kind !== "saved" || receipt.id !== previous.id) throw Error("unconfirmed");
+      completed = true;
+      const score = answers.slice(0,10).reduce((sum,v,i) => sum + (i%2===0 ? v-1 : 5-v),0)*2.5;
+      msg.innerHTML = "Thank you. Your responses have been saved. Your System Usability Scale score is <b>" + fmt(score,1) + "</b> out of 100.";
+      submit.textContent = "Submitted";
+    } catch (error) {
+      if (error.message === "invalid") {
+        msg.textContent = "Please check your role, ratings and comment, then try again.";
+      } else {
+        msg.textContent = "We could not confirm that your response was saved. Keep this page open and retry with the same answers and climate zone.";
+      }
+      submit.textContent = "Retry submission";
+    } finally {
+      sending = false;
+      if (!completed) controls.forEach(el => { el.disabled = false; });
+    }
+  };
+}
+
+buildControls();buildWeights();bindPresets();buildPairs();bindEnergy();bindCalc();bindData();buildScores();buildFeedback();bindFacadePointers();
+$("#dl").onclick=download;$("#print").onclick=()=>window.print();
+render();
+</script>
+</body>
+</html>
